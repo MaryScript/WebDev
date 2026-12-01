@@ -1,0 +1,559 @@
+/* ==========================================================================
+   DESIGN TOKENS — Paleta, tipografia, espaçamentos e sombras (padrão SaaS)
+   ========================================================================== */
+:root {
+  /* Superfícies e neutros (Slate) */
+  --bg-pagina: #f8fafc;
+  --bg-superficie: #ffffff;
+  --bg-sutil: #f1f5f9;
+  --borda: #e2e8f0;
+  --borda-forte: #cbd5e1;
+
+  /* Tipografia */
+  --texto-principal: #0f172a;
+  --texto-secundario: #475569;
+  --texto-suave: #64748b;
+
+  /* Cor primária (Indigo com contraste AA/AAA) */
+  --primaria: #2563eb;
+  --primaria-hover: #1d4ed8;
+  --primaria-suave: #eff6ff;
+  --primaria-borda: #bfdbfe;
+
+  /* Estados semânticos */
+  --sucesso-bg: #ecfdf5;
+  --sucesso-borda: #a7f3d0;
+  --sucesso-texto: #065f46;
+
+  --erro-bg: #fef2f2;
+  --erro-borda: #fecaca;
+  --erro-texto: #991b1b;
+  --erro-campo: #dc2626;
+
+  --aviso-bg: #fffbeb;
+  --aviso-borda: #fde68a;
+  --aviso-texto: #92400e;
+
+  /* Foco acessível (teclado) */
+  --anel-foco: 0 0 0 3px rgba(37, 99, 235, 0.35);
+
+  /* Raios e elevação */
+  --raio-sm: 6px;
+  --raio-md: 10px;
+  --raio-lg: 14px;
+  --sombra-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.04);
+  --sombra-hover: 0 4px 14px rgba(15, 23, 42, 0.08);
+
+  --fonte-padrao: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ==========================================================================
+   RESET E BASE
+   ========================================================================== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-pagina);
+  color: var(--texto-principal);
+  font-family: var(--fonte-padrao);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Foco visível apenas para navegação por teclado */
+:focus-visible {
+  outline: 2px solid var(--primaria);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   LAYOUT PRINCIPAL E CABEÇALHO
+   ========================================================================== */
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.container {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.app-header {
+  background-color: var(--bg-superficie);
+  border-bottom: 1px solid var(--borda);
+  padding: 1.5rem 0;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--texto-principal);
+}
+
+.subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+  color: var(--texto-secundario);
+}
+
+/* Grade responsiva: formulário fixo à esquerda + lista fluida à direita */
+.main-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 400px) 1fr;
+  gap: 1.5rem;
+  align-items: start;
+  padding-top: 2rem;
+  padding-bottom: 3rem;
+}
+
+/* ==========================================================================
+   CARDS
+   ========================================================================== */
+.card {
+  background-color: var(--bg-superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-lg);
+  padding: 1.5rem;
+  box-shadow: var(--sombra-card);
+}
+
+.card h2 {
+  margin: 0 0 1.25rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--texto-principal);
+}
+
+/* ==========================================================================
+   FORMULÁRIO E CAMPOS
+   ========================================================================== */
+.campo-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin-bottom: 1.125rem;
+}
+
+.campo-grupo label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--texto-principal);
+}
+
+.campo-grupo input,
+.campo-grupo textarea {
+  width: 100%;
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: var(--texto-principal);
+  background-color: var(--bg-superficie);
+  border: 1px solid var(--borda-forte);
+  border-radius: var(--raio-md);
+  padding: 0.65rem 0.85rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.campo-grupo textarea {
+  resize: vertical;
+  min-height: 108px;
+}
+
+.campo-grupo input:hover,
+.campo-grupo textarea:hover {
+  border-color: var(--texto-suave);
+}
+
+.campo-grupo input:focus,
+.campo-grupo textarea:focus {
+  outline: none;
+  border-color: var(--primaria);
+  box-shadow: var(--anel-foco);
+}
+
+/* Destaque visual automático quando o campo está inválido */
+.campo-grupo input[aria-invalid="true"],
+.campo-grupo textarea[aria-invalid="true"] {
+  border-color: var(--erro-campo);
+  background-color: #fffafa;
+}
+
+.campo-grupo input[aria-invalid="true"]:focus,
+.campo-grupo textarea[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
+}
+
+.erro-campo {
+  margin: 0;
+  font-size: 0.825rem;
+  font-weight: 500;
+  color: var(--erro-campo);
+}
+
+/* ==========================================================================
+   BOTÕES
+   ========================================================================== */
+.acoes-formulario {
+  margin-top: 1.25rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: inherit;
+  font-size: 0.925rem;
+  font-weight: 600;
+  border-radius: var(--raio-md);
+  padding: 0.65rem 1.15rem;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-primario {
+  width: 100%;
+  background-color: var(--primaria);
+  color: #ffffff;
+}
+
+.btn-primario:hover:not(:disabled) {
+  background-color: var(--primaria-hover);
+}
+
+.btn-secundario {
+  background-color: var(--bg-superficie);
+  color: var(--texto-principal);
+  border-color: var(--borda-forte);
+  padding: 0.45rem 0.9rem;
+  font-size: 0.85rem;
+}
+
+.btn-secundario:hover:not(:disabled) {
+  background-color: var(--bg-sutil);
+  border-color: var(--texto-suave);
+}
+
+/* ==========================================================================
+   FEEDBACKS E REGIÕES DE STATUS (ARIA-LIVE)
+   ========================================================================== */
+.status-regiao {
+  margin-top: 0.875rem;
+  min-height: 1.25rem;
+}
+
+.aviso-status {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--texto-secundario);
+}
+
+.feedback {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--raio-md);
+  font-size: 0.875rem;
+  font-weight: 500;
+  border: 1px solid transparent;
+}
+
+.feedback p {
+  margin: 0;
+}
+
+.feedback-sucesso {
+  background-color: var(--sucesso-bg);
+  border-color: var(--sucesso-borda);
+  color: var(--sucesso-texto);
+}
+
+.feedback-erro {
+  background-color: var(--erro-bg);
+  border-color: var(--erro-borda);
+  color: var(--erro-texto);
+}
+
+.feedback-aviso {
+  background-color: var(--aviso-bg);
+  border-color: var(--aviso-borda);
+  color: var(--aviso-texto);
+}
+
+.nota-secundaria {
+  margin-top: 0.35rem !important;
+  font-size: 0.8rem;
+  font-weight: 400;
+  opacity: 0.9;
+}
+
+/* ==========================================================================
+   LISTAGEM DE CHAMADOS
+   ========================================================================== */
+.lista-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.875rem;
+  border-bottom: 1px solid var(--borda);
+}
+
+.lista-cabecalho h2 {
+  margin: 0;
+}
+
+.estado-vazio {
+  margin: 1rem 0 0;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  color: var(--texto-secundario);
+  background-color: var(--bg-pagina);
+  border: 1px dashed var(--borda-forte);
+  border-radius: var(--raio-md);
+  font-size: 0.95rem;
+}
+
+.chamados-lista {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.chamado-item {
+  padding: 1rem 1.125rem;
+  background-color: var(--bg-superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-md);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.chamado-item:hover {
+  border-color: var(--borda-forte);
+  box-shadow: var(--sombra-hover);
+}
+
+.chamado-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--primaria-hover);
+  background-color: var(--primaria-suave);
+  border: 1px solid var(--primaria-borda);
+  border-radius: 999px;
+}
+
+.pc-id {
+  font-size: 0.825rem;
+  font-weight: 600;
+  color: var(--texto-secundario);
+  background-color: var(--bg-sutil);
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--raio-sm);
+}
+
+.chamado-descricao {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--texto-principal);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+/* ==========================================================================
+   RESPONSIVIDADE E PREFERÊNCIAS DE MOVIMENTO
+   ========================================================================== */
+@media (max-width: 860px) {
+  .main-grid {
+    grid-template-columns: 1fr;
+    padding-top: 1.25rem;
+  }
+
+  .card {
+    padding: 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   BARRA DE ACESSIBILIDADE E SKIP LINK
+   ========================================================================== */
+.a11y-bar {
+  background-color: #0f172a;
+  color: #f8fafc;
+  font-size: 0.825rem;
+  border-bottom: 1px solid #1e293b;
+}
+
+.a11y-bar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+}
+
+.skip-link {
+  color: #f8fafc;
+  text-decoration: underline;
+  font-weight: 500;
+  padding: 0.2rem 0.4rem;
+  border-radius: var(--raio-sm);
+}
+
+.skip-link:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 2px;
+  background-color: #1e293b;
+}
+
+.a11y-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.a11y-label {
+  color: #cbd5e1;
+  font-size: 0.8rem;
+}
+
+.a11y-grupo {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.a11y-btn {
+  background-color: #1e293b;
+  color: #ffffff;
+  border: 1px solid #475569;
+  border-radius: var(--raio-sm);
+  padding: 0.25rem 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.a11y-btn:hover:not(:disabled) {
+  background-color: #334155;
+  border-color: #94a3b8;
+}
+
+.a11y-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.a11y-btn-contraste[aria-pressed="true"] {
+  background-color: #facc15;
+  color: #000000;
+  border-color: #facc15;
+}
+
+/* ==========================================================================
+   TEMA ALTO CONTRASTE (WCAG AAA)
+   ========================================================================== */
+:root[data-theme="alto-contraste"] {
+  --bg-pagina: #000000;
+  --bg-superficie: #000000;
+  --bg-sutil: #141414;
+  --borda: #ffffff;
+  --borda-forte: #ffffff;
+
+  --texto-principal: #ffffff;
+  --texto-secundario: #f8fafc;
+  --texto-suave: #e2e8f0;
+
+  --primaria: #facc15;
+  --primaria-hover: #fde047;
+  --primaria-suave: #000000;
+  --primaria-borda: #facc15;
+
+  --sucesso-bg: #000000;
+  --sucesso-borda: #4ade80;
+  --sucesso-texto: #4ade80;
+
+  --erro-bg: #000000;
+  --erro-borda: #ff6b6b;
+  --erro-texto: #ff6b6b;
+  --erro-campo: #ff6b6b;
+
+  --aviso-bg: #000000;
+  --aviso-borda: #facc15;
+  --aviso-texto: #facc15;
+
+  --anel-foco: 0 0 0 3px #facc15;
+  --sombra-card: none;
+  --sombra-hover: none;
+}
+
+:root[data-theme="alto-contraste"] .btn-primario {
+  color: #000000;
+  font-weight: 700;
+}
+
+:root[data-theme="alto-contraste"] .badge {
+  color: #facc15;
+  border-color: #facc15;
+}
+
+:root[data-theme="alto-contraste"] .campo-grupo input[aria-invalid="true"],
+:root[data-theme="alto-contraste"] .campo-grupo textarea[aria-invalid="true"] {
+  background-color: #000000;
+  border-width: 2px;
+}
+
+:root[data-theme="alto-contraste"] :focus-visible {
+  outline: 3px solid #facc15;
+  outline-offset: 2px;
+}
