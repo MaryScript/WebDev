@@ -80,6 +80,26 @@ describe("SOS Chamados — Frontend", () => {
     expect(await screen.findByText(/monitor sem imagem/i)).toBeInTheDocument();
   });
 
+  it("associa as mensagens do 422 do servidor ao campo correspondente", async () => {
+    const user = userEvent.setup();
+    configurarMock("erro-422");
+    render(<App />);
+
+    await screen.findByText(/nenhum chamado registrado/i);
+
+    const laboratorio = screen.getByLabelText(/laboratório/i);
+    await user.type(laboratorio, "Lab 2");
+    await user.type(screen.getByLabelText(/identificação do computador/i), "008");
+    await user.type(screen.getByLabelText(/descrição do problema/i), "Monitor sem imagem");
+    await user.click(screen.getByRole("button", { name: /registrar chamado/i }));
+
+    expect(await screen.findByText("Revise os campos indicados.")).toBeInTheDocument();
+    expect(laboratorio).toHaveAccessibleDescription("Informe o laboratório.");
+    expect(laboratorio).toHaveAttribute("aria-invalid", "true");
+    expect(laboratorio).toHaveFocus();
+    expect(laboratorio).toHaveValue("Lab 2");
+  });
+
   it("preserva a confirmação de cadastro se a atualização da lista falhar", async () => {
     const user = userEvent.setup();
     configurarMock("vazio");

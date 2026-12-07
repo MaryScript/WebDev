@@ -1,5 +1,5 @@
 import { delay, http, HttpResponse } from "msw";
-import { Chamado, NovoChamadoInput } from "../types/chamado";
+import type { Chamado, NovoChamadoInput } from "../types/chamado";
 import { FIXTURE_CHAMADOS_INICIAIS } from "./fixtures";
 
 // Cenários controlados para testar estados e falhas sem depender do backend
@@ -81,7 +81,7 @@ export const handlers = [
 
     let corpo: Partial<NovoChamadoInput>;
     try {
-      corpo = (await request.json()) as Partial<NovoChamadoInput>;
+      corpo = (await request.json()) as Partial<NovoChamadoInput> ?? {};
     } catch {
       return HttpResponse.json({ mensagem: "JSON inválido." }, { status: 400 });
     }

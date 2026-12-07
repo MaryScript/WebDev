@@ -1,4 +1,4 @@
-import { Chamado } from "../types/chamado";
+import type { Chamado } from "../types/chamado";
 
 // Exemplos de chamados para simular uma listagem já preenchida (incluindo relato longo)
 export const FIXTURE_CHAMADOS_INICIAIS: Chamado[] = [

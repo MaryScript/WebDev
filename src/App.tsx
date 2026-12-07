@@ -1,19 +1,7 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import { BarraAcessibilidade } from "./components/BarraAcessibilidade";
-
-interface Chamado {
-  id: number | string;
-  laboratorio: string;
-  computador: string;
-  descricao: string;
-  criadoEm?: string;
-}
-
-interface ErrosFormulario {
-  laboratorio?: string;
-  computador?: string;
-  descricao?: string;
-}
+import type { Chamado, ErrosFormulario, RespostaErro } from "./types/chamado";
 
 export function App() {
   // Estados do formulário
@@ -131,16 +119,18 @@ export function App() {
 
       // Trata erros de validação retornados pelo backend (422)
       if (resposta.status === 422) {
-        const corpo = await resposta.json().catch(() => null);
-        const errosServidor: ErrosFormulario = corpo?.errors ?? corpo?.erros ?? {};
+        const corpo: RespostaErro | null = await resposta.json().catch(() => null);
+        const errosServidor = corpo?.campos ?? {};
         setErros(errosServidor);
         focarPrimeiroErro(errosServidor);
-        setErroEnvio(corpo?.message ?? "Verifique os campos destacados.");
+        setErroEnvio(corpo?.mensagem ?? "Verifique os campos destacados.");
         return;
       }
 
-      if (!resposta.ok) {
-        throw new Error("Erro ao registrar o chamado.");
+      if (resposta.status !== 201) {
+        const corpo: RespostaErro | null = await resposta.json().catch(() => null);
+        setErroEnvio(corpo?.mensagem ?? "Não foi possível registrar o chamado.");
+        return;
       }
 
       // Sucesso: limpa o formulário e informa o usuário
@@ -152,7 +142,7 @@ export function App() {
       // Atualiza a listagem compartilhada sem perder o feedback de sucesso caso falhe
       await carregarChamados();
     } catch {
-      setErroEnvio("Não foi possível enviar o chamado. Verifique a conexão e tente novamente.");
+      setErroEnvio("Não foi possível confirmar o registro. Atualize a lista antes de enviar novamente.");
     } finally {
       setEnviando(false);
     }
@@ -293,13 +283,16 @@ export function App() {
           </div>
 
           <div aria-live="polite">
-            {carregandoLista && chamados.length === 0 && (
+            {carregandoLista && (
               <p className="aviso-status">Carregando chamados...</p>
             )}
 
             {erroLista && (
               <div className="feedback feedback-erro" role="alert">
                 <p>{erroLista}</p>
+                {chamados.length > 0 && (
+                  <p className="nota-secundaria">Exibindo a última consulta bem-sucedida.</p>
+                )}
               </div>
             )}
 

@@ -5,7 +5,7 @@ import "./styles/global.css";
 
 // Só ativa o mock do navegador quando VITE_API_MOCK="true"
 async function habilitarMocksSeNecessario(): Promise<void> {
-  if (import.meta.env.VITE_API_MOCK !== "true") {
+  if (!import.meta.env.DEV || import.meta.env.VITE_API_MOCK !== "true") {
     return;
   }
 
