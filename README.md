@@ -2,37 +2,41 @@
 
 Aplicação web para registrar e consultar problemas nos computadores dos laboratórios do Instituto Alquimista de Aço. Projeto acadêmico da Universidade do Distrito Federal (UnDF).
 
-Este repositório contém o frontend em React e TypeScript. A simulação com MSW permite cadastrar e consultar chamados durante o desenvolvimento, com dados em memória no navegador. O compartilhamento em rede e a persistência dependem da integração com a API Express e o PostgreSQL via Prisma.
+O frontend usa React, TypeScript e Vite. A API Express usa Prisma e PostgreSQL para persistir os chamados.
 
-## Executar o frontend com API simulada
+## Executar com PostgreSQL
 
-Use Node.js 22.12 ou superior e npm. No PowerShell, a partir da pasta do repositório:
+Use Node.js 22.18 ou superior, npm e PostgreSQL. No primeiro terminal, configure e inicie a API conforme o [README do backend](backend/README.md).
 
-```powershell
-npm install
-Copy-Item .env.example .env.local
-npm run dev
-```
-
-Abra http://localhost:5173. A configuração em `.env.local` ativa a simulação pela variável `VITE_API_MOCK=true`. Os chamados simulados são reiniciados ao recarregar a página.
+Em outro terminal PowerShell, a partir da raiz do repositório:
 
 ```powershell
-npm test
-npm run build
+npm.cmd ci
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
 ```
 
-O build é gerado em `dist/` com a simulação desativada.
+No `.env.local`, ajuste estas variáveis:
 
-## Integrar à API real
+```dotenv
+VITE_API_MOCK=false
+API_PROXY_TARGET=http://localhost:3000
+```
 
-Inicie o Express e defina `VITE_API_MOCK=false` em `.env.local`. Reinicie o Vite após alterar o arquivo. No modo de desenvolvimento, o Vite encaminha `/api` para `API_PROXY_TARGET`, cujo padrão é `http://localhost:3000`.
+Inicie o frontend com `npm.cmd run dev` e abra [http://localhost:5173](http://localhost:5173). O Vite encaminha as requisições de `/api` ao Express. Reinicie o Vite após alterar o `.env.local`.
 
-| Operação | Rota | Resposta |
-| --- | --- | --- |
-| Listar | `GET /api/chamados` | `200` com um array de chamados |
-| Cadastrar | `POST /api/chamados` | `201` com o chamado criado |
-| Validar o cadastro | `POST /api/chamados` | `422` com `mensagem` e `campos` |
+Para verificar a integração em rede local, identifique o IPv4 do computador que executa o Vite com `ipconfig` e abra `http://<IPv4>:5173` em dois dispositivos. Cadastre um chamado no primeiro e atualize a lista no segundo.
 
-O cadastro recebe `laboratorio`, `computador` e `descricao` como strings obrigatórias. A resposta inclui `id` e `criadoEm`. O identificador do computador é textual e preserva valores como `008`.
+## Executar com a API simulada
 
-Para validar em rede local após a integração, identifique o IPv4 do computador com `ipconfig` e abra `http://<IPv4>:5173` nos dois dispositivos. Cadastre um chamado no primeiro e atualize a lista no segundo. Para a entrega integrada, o Express deve servir a API e o build do React no mesmo endereço.
+Defina `VITE_API_MOCK=true` no `.env.local` e execute `npm.cmd run dev`. O MSW simula a API no navegador. Os chamados simulados ficam em memória e são descartados ao recarregar a página.
+
+## Testar e gerar o build
+
+Na raiz do repositório:
+
+```powershell
+npm.cmd test
+npm.cmd run build
+```
+
+O build é gerado em `dist/` com a simulação desativada. Para servir esse build, disponibilize a API em `/api` no mesmo endereço do frontend.

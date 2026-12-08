@@ -1,5 +1,7 @@
 node_modules/
 dist/
 .env.local
+.env
 .env.*.local
+backend/src/generated/prisma/
 *.tsbuildinfo
