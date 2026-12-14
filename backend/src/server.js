@@ -7,5 +7,5 @@ const host = process.env.HOST ?? "localhost";
 const repositorio = criarRepositorioPrisma(prisma);
 
 const servidor = criarApp(repositorio).listen(porta, host, () => {
-  console.log(`API SOS Chamados disponível em http://${host}:${servidor.address().port}/api/chamados`);
+  console.log(`SOS Chamados disponível em http://${host}:${servidor.address().port}`);
 });

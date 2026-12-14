@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
 import { criarApp } from "../src/app.js";
+import { criarRepositorioEmMemoria } from "../src/repositorio-em-memoria.js";
 
-async function iniciarApi(t) {
-  const servidor = criarApp().listen(0, "127.0.0.1");
+async function iniciarApi(t, repositorio = criarRepositorioEmMemoria()) {
+  const servidor = criarApp(repositorio).listen(0, "127.0.0.1");
   t.after(() => new Promise((resolve, reject) => {
     servidor.close((erro) => erro ? reject(erro) : resolve());
   }));
@@ -29,14 +30,17 @@ test("cadastra chamados em memória e lista os mais recentes primeiro", async (t
 
   const dados = {
     laboratorio: "  Lab 2  ",
-    computador: "008",
-    descricao: "Monitor sem imagem",
+    computador: " 008 ",
+    descricao: " Monitor sem imagem ",
   };
   const resposta = await cadastrar(url, dados);
   assert.equal(resposta.status, 201);
   assert.match(resposta.headers.get("content-type"), /^application\/json/);
   const criado = await resposta.json();
-  assert.deepEqual(criado, { ...dados, laboratorio: "Lab 2", id: 1, criadoEm: criado.criadoEm });
+  assert.deepEqual(criado, {
+    laboratorio: "Lab 2", computador: "008", descricao: "Monitor sem imagem",
+    id: 1, criadoEm: criado.criadoEm,
+  });
   assert.equal(new Date(criado.criadoEm).toISOString(), criado.criadoEm);
 
   const respostaSeguinte = await cadastrar(url, { ...dados, descricao: "Teclado sem resposta" });
@@ -65,21 +69,82 @@ test("retorna os campos inválidos sem criar um chamado", async (t) => {
   assert.deepEqual(await lista.json(), []);
 });
 
+async function verificarErro(resposta, status, mensagem, campos) {
+  assert.equal(resposta.status, status);
+  assert.match(resposta.headers.get("content-type"), /^application\/json/);
+  assert.deepEqual(await resposta.json(), campos ? { mensagem, campos } : { mensagem });
+}
+
+test("rejeita estruturas inválidas e indica somente os campos com erro", async (t) => {
+  const criar = t.mock.fn();
+  const url = await iniciarApi(t, { criar });
+  const campos = {
+    laboratorio: "Informe o laboratório.",
+    computador: "Informe o computador.",
+    descricao: "Descreva o problema.",
+  };
+  const mensagem = "Revise os campos indicados.";
+  const valido = { laboratorio: "Lab 2", computador: "008", descricao: "Sem imagem" };
+  for (const entrada of [null, [], [valido], {}, false, 42, "texto"]) {
+    await verificarErro(await cadastrar(url, entrada), 422, mensagem, campos);
+  }
+  for (const [campo, erro] of Object.entries(campos)) {
+    for (const valor of [undefined, "", " \t\n ", null, 8, false, {}, []]) {
+      const resposta = await cadastrar(url, { ...valido, [campo]: valor });
+      await verificarErro(resposta, 422, mensagem, { [campo]: erro });
+    }
+  }
+  assert.equal(criar.mock.callCount(), 0);
+});
+
 test("distingue JSON malformado, corpo vazio e formato incompatível", async (t) => {
-  const url = await iniciarApi(t);
+  const criar = t.mock.fn();
+  const url = await iniciarApi(t, { criar });
   const casos = [
-    ["application/json", "{", 400],
-    ["application/json", "", 400],
-    ["text/plain", "chamado", 415],
+    ["application/json", "{", 400, "JSON inválido."],
+    ["application/json", "", 400, "JSON inválido."],
+    ["text/plain", "chamado", 415, "Envie os dados em JSON."],
+    [null, Buffer.from("{}"), 415, "Envie os dados em JSON."],
+    ["application/json", "x".repeat(102401), 413, "O corpo da requisição é muito grande."],
   ];
 
-  for (const [tipo, body, esperada] of casos) {
+  for (const [tipo, body, status, mensagem] of casos) {
     const resposta = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": tipo },
+      headers: tipo ? { "Content-Type": tipo } : {},
       body,
     });
-    assert.equal(resposta.status, esperada);
-    assert.equal(typeof (await resposta.json()).mensagem, "string");
+    await verificarErro(resposta, status, mensagem);
   }
+  assert.equal(criar.mock.callCount(), 0);
+});
+
+test("distingue rota inexistente de método não permitido sem acessar o repositório", async (t) => {
+  const criar = t.mock.fn();
+  const listar = t.mock.fn();
+  const url = await iniciarApi(t, { criar, listar });
+  await verificarErro(await fetch(url + "/1"), 404, "Recurso não encontrado.");
+  for (const method of ["PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]) {
+    const resposta = await fetch(url, { method });
+    assert.equal(resposta.headers.get("allow"), "GET, POST");
+    if (method === "HEAD") {
+      assert.equal(resposta.status, 405);
+      assert.equal(await resposta.text(), "");
+    } else {
+      await verificarErro(resposta, 405, "Método não permitido.");
+    }
+  }
+  assert.equal(criar.mock.callCount(), 0);
+  assert.equal(listar.mock.callCount(), 0);
+});
+
+test("oculta detalhes internos em falhas de consulta e cadastro", async (t) => {
+  async function falhar() {
+    throw new Error("Detalhes privados da conexão PostgreSQL");
+  }
+  const url = await iniciarApi(t, { criar: falhar, listar: falhar });
+  const mensagem = "Não foi possível concluir a operação.";
+  await verificarErro(await fetch(url), 500, mensagem);
+  const dados = { laboratorio: "Lab 2", computador: "008", descricao: "Sem imagem" };
+  await verificarErro(await cadastrar(url, dados), 500, mensagem);
 });

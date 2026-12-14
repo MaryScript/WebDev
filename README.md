@@ -4,7 +4,28 @@ Aplicação web para registrar e consultar problemas nos computadores dos labora
 
 O frontend usa React, TypeScript e Vite. A API Express usa Prisma e PostgreSQL para persistir os chamados.
 
-## Executar com PostgreSQL
+## Executar o React e a API pelo Express
+
+Use Node.js 22.18 ou superior, npm e PostgreSQL. Siga a [configuração do backend](backend/README.md#configurar-e-iniciar)
+para preparar o banco, o arquivo `backend/.env`, as migrações e o Prisma Client.
+Inicie o servidor somente após gerar o build. Na raiz do projeto, execute:
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+npm.cmd start --prefix backend
+```
+
+Abra [http://localhost:3000](http://localhost:3000). O Express serve o React a partir
+de `dist/` e atende `/api/chamados` na mesma origem. O build desativa o MSW.
+Após alterações no frontend, execute novamente `npm.cmd run build`.
+
+Para testar na rede local, defina `HOST=0.0.0.0` em `backend/.env`, reinicie
+o Express e consulte o IPv4 do servidor com `ipconfig`. Nos dois dispositivos,
+abra `http://<IPv4>:3000`, ajustando a porta se tiver alterado `PORT`.
+Cadastre em um dispositivo e atualize a lista no outro.
+
+## Desenvolver com Vite e PostgreSQL
 
 Use Node.js 22.18 ou superior, npm e PostgreSQL. No primeiro terminal, configure e inicie a API conforme o [README do backend](backend/README.md).
 
@@ -39,4 +60,5 @@ npm.cmd test
 npm.cmd run build
 ```
 
-O build é gerado em `dist/` com a simulação desativada. Para servir esse build, disponibilize a API em `/api` no mesmo endereço do frontend.
+Se alterar `PORT` no backend, ajuste também a porta em `API_PROXY_TARGET` no
+`.env.local` e reinicie o Vite.

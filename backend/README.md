@@ -4,9 +4,13 @@ API Express com PostgreSQL e Prisma para persistir os chamados dos laboratórios
 
 ## Configurar e iniciar
 
-Use Node.js 22.18 ou superior, npm e PostgreSQL. Crie um banco de desenvolvimento chamado `sos_chamados` e, dentro da pasta `backend`, crie um arquivo `.env` com a URL de conexão:
+Use Node.js 22.18 ou superior, npm e PostgreSQL. Crie o banco `sos_chamados`.
+Na pasta `backend`, copie [`.env.example`](.env.example) para `.env` se ainda
+não tiver uma configuração local. Confira os valores:
 
 ```dotenv
+PORT=3000
+HOST=localhost
 DATABASE_URL="postgresql://postgres:SUA_SENHA@localhost:5432/sos_chamados?schema=public"
 ```
 
@@ -24,18 +28,131 @@ npm.cmd start
 
 O comando `migrate deploy` aplica as migrations versionadas. A migration inicial cria a tabela `Chamado` e inclui constraints `CHECK` que exigem conteúdo em `laboratorio`, `computador` e `descricao`. Para criar novas migrations em desenvolvimento, use `npx.cmd prisma migrate dev`.
 
-A API fica em `http://localhost:3000/api/chamados`. As variáveis `HOST` e `PORT` permitem alterar o endereço de escuta.
+A API fica em `http://localhost:3000/api/chamados`. Para servir também a
+interface em `http://localhost:3000/`, gere o [build do React](../README.md#executar-o-react-e-a-api-pelo-express)
+na raiz. O servidor usa Prisma com PostgreSQL. Os testes injetam um repositório em memória.
 
-## API e repositório
+## Contrato HTTP v1
+
+O frontend, o mock MSW e o Express usam o caminho relativo `/api/chamados`.
+As duas operações são públicas na rede local do exercício. As respostas usam
+`Content-Type: application/json`. O contrato não prevê parâmetros de caminho,
+filtros ou paginação.
 
 | Operação | Rota | Resposta |
 | --- | --- | --- |
 | Listar | `GET /api/chamados` | `200` com os chamados, do mais recente ao mais antigo |
 | Cadastrar | `POST /api/chamados` | `201` com o chamado criado |
 
-O cadastro recebe `laboratorio`, `computador` e `descricao` como strings obrigatórias. O identificador do computador preserva valores como `008`. A resposta inclui `id` e `criadoEm`. Campos inválidos retornam `422`, JSON malformado retorna `400` e conteúdo em outro formato retorna `415`.
+### POST /api/chamados
 
-O repositório Prisma também implementa consulta por ID, atualização e exclusão. Por enquanto, a API expõe somente o cadastro e a listagem.
+Envie um objeto com `Content-Type: application/json`. Os três campos de entrada
+são obrigatórios. O servidor remove espaços nas extremidades de cada texto e
+rejeita valores vazios após essa limpeza.
+
+| Campo | Tipo JSON | Regra |
+| --- | --- | --- |
+| `laboratorio` | string | Identifica o laboratório, por exemplo, `"Lab 2"`. |
+| `computador` | string | Preserva zeros à esquerda e letras, como em `"008"` e `"PC-08"`. |
+| `descricao` | string | Aceita acentos e quebras de linha internas. |
+| `id` | número inteiro positivo | Gerado pelo repositório em memória ou pelo banco de dados. |
+| `criadoEm` | string | Data e hora de criação em ISO 8601 UTC, atribuídas pelo servidor ou pelo banco. |
+
+O servidor ignora propriedades extras, inclusive `id` e `criadoEm` enviados pelo cliente.
+
+**Corpo da requisição**
+
+```json
+{
+  "laboratorio": "Lab 2",
+  "computador": "008",
+  "descricao": "Monitor sem imagem"
+}
+```
+
+**Resposta 201 Created**
+
+O servidor confirma o cadastro após gravar um chamado. Cada envio válido cria
+um novo registro, mesmo para um computador já cadastrado.
+
+```json
+{
+  "id": 1,
+  "laboratorio": "Lab 2",
+  "computador": "008",
+  "descricao": "Monitor sem imagem",
+  "criadoEm": "2026-11-23T18:00:00.000Z"
+}
+```
+
+Se a conexão cair antes da confirmação, consulte a lista antes de reenviar.
+A gravação pode ter ocorrido. Evite repetir o POST automaticamente.
+
+### GET /api/chamados
+
+Envie a requisição sem corpo. A resposta `200 OK` contém todos os chamados em
+ordem decrescente de `criadoEm`. Em caso de empate, o maior `id` aparece primeiro.
+Uma consulta sem registros retorna `[]`.
+
+**Resposta 200 OK após o cadastro do exemplo**
+
+```json
+[
+  {
+    "id": 1,
+    "laboratorio": "Lab 2",
+    "computador": "008",
+    "descricao": "Monitor sem imagem",
+    "criadoEm": "2026-11-23T18:00:00.000Z"
+  }
+]
+```
+
+### Respostas de erro
+
+| HTTP | Quando ocorre | Corpo JSON esperado |
+| --- | --- | --- |
+| 400 | JSON malformado ou corpo vazio com tipo JSON | `{"mensagem":"JSON inválido."}` |
+| 404 | Rota desconhecida | `{"mensagem":"Recurso não encontrado."}` |
+| 405 | Método diferente de GET ou POST em `/api/chamados` | `{"mensagem":"Método não permitido."}` |
+| 413 | Corpo acima do limite do Express | `{"mensagem":"O corpo da requisição é muito grande."}` |
+| 415 | POST sem `Content-Type: application/json` ou com tipo incompatível | `{"mensagem":"Envie os dados em JSON."}` |
+| 422 | JSON válido com estrutura ou campos inválidos | Objeto com `mensagem` e `campos`, conforme o exemplo abaixo. |
+| 500 | Falha interna de leitura ou gravação | `{"mensagem":"Não foi possível concluir a operação."}` |
+
+A resposta 405 inclui o cabeçalho `Allow: GET, POST`. Para `HEAD`, a resposta
+inclui o status e os cabeçalhos, sem corpo.
+
+**Exemplo de resposta 422 para um POST com `{}`**
+
+```json
+{
+  "mensagem": "Revise os campos indicados.",
+  "campos": {
+    "laboratorio": "Informe o laboratório.",
+    "computador": "Informe o computador.",
+    "descricao": "Descreva o problema."
+  }
+}
+```
+
+O objeto `campos` reúne todos e somente os campos ausentes, de tipo incorreto
+ou em branco. Um array ou `null` também recebe 422 com os três erros.
+O servidor descarta a entrada inválida e mantém a lista anterior.
+
+### Verificação de compatibilidade entre MSW e Express
+
+Comece com uma lista vazia em cada ambiente. Execute a mesma sequência no mock
+e na API em memória. Compare códigos, chaves, tipos e mensagens. Os valores
+gerados de `id` e `criadoEm` podem variar entre ambientes.
+
+1. Faça um GET e confirme `200` com `[]`.
+2. Envie o POST do exemplo e confirme `201` com `computador` igual a `"008"`.
+3. Envie `{}` por POST e confira `422` com as três mensagens de validação.
+4. Faça outro GET e confirme `200` com apenas o registro do passo 2, incluindo o mesmo `id` e `criadoEm`.
+
+Ao alterar o contrato, atualize os [handlers do MSW](../src/mocks/handlers.ts)
+e os [testes da API](test/chamados.test.js) na mesma revisão.
 
 ## Testar
 
