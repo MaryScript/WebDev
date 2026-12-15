@@ -1,0 +1,18 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Chamado {
+  id          Int      @id @default(autoincrement())
+  laboratorio String
+  computador  String
+  descricao   String
+  criadoEm    DateTime @default(now()) @db.Timestamptz(3)
+}

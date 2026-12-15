@@ -1,159 +1,207 @@
-# SOS Chamados — Instituto Alquimista de Aço (UnDF)
+# SOS Chamados
 
-Aplicação web desenvolvida para o registro e acompanhamento compartilhado de problemas técnicos nos laboratórios do **Instituto Alquimista de Aço**, como solução do Problema Final da disciplina na **Universidade do Distrito Federal (UnDF)**.
+Projeto da Universidade do Distrito Federal (UnDF) para registrar, consultar, editar
+e excluir relatos de problemas nos computadores dos laboratórios do Instituto
+Alquimista de Aço. A interface usa React e TypeScript. A API Express acessa o
+PostgreSQL pelo Prisma.
 
-> **Status:** Frontend estruturado em camadas desacopladas com **React + TypeScript**, simulação HTTP via **MSW (Mock Service Worker)**, suíte de testes automatizados com **Vitest**, conformidade com **WCAG 2.2 (AA/AAA)** e pronto para integração direta com o backend **Express + PostgreSQL** via contrato REST `/api/chamados`.
+| Objetivo | Como executar | Onde abrir |
+| --- | --- | --- |
+| Demonstrar em dois dispositivos | Siga as etapas 1 a 4 com o build servido pelo Express | Porta 3000 |
+| Testar só a interface | Siga a etapa 1 e vá para [Modo mock](#modo-mock) | Porta 5173 |
+| Desenvolver com o banco real | Siga as etapas 1 e 2 e vá para [Vite com API real](#vite-com-api-real) | Porta 5173 |
 
----
+## 1. Preparar o projeto
 
-## Sobre o projeto
+Use PowerShell no Windows. No computador servidor, instale Git, Node.js 22.18
+ou superior com npm e, para o modo integrado, PostgreSQL com as ferramentas de
+linha de comando. A instalação foi testada com Node.js 24.21.0, npm 11.19.0 e
+PostgreSQL 18. O segundo dispositivo precisa apenas de um navegador e acesso à
+mesma rede local.
 
-Os relatos de defeitos nos computadores dos laboratórios chegavam de forma descentralizada (bilhetes, mensagens soltas e avisos de corredor), gerando chamados perdidos e registros duplicados para o mesmo equipamento. Além disso, tentativas anteriores esbarravam em três barreiras críticas:
+Confira as versões. O comando `psql` só é necessário para o roteiro com banco.
 
-1. **Acesso restrito a `localhost`:** A aplicação não era acessível por outros dispositivos conectados à mesma rede local.
-2. **Barreiras de acessibilidade:** Pessoas que navegam exclusivamente por teclado ou necessitam de ampliação tipográfica e alto contraste não conseguiam operar o sistema com autonomia.
-3. **Falta de feedback operacional:** Ao enviar um chamado, o usuário não recebia confirmação clara de registro, levando a cliques repetidos e duplicidade de dados.
-
-O **SOS Chamados** resolve esse fluxo de ponta a ponta: centraliza o cadastro e a listagem em uma interface responsiva e acessível, comunica-se via HTTP/JSON com o servidor compartilhado na rede local e garante clareza em todos os estados da interface (*carregamento*, *lista vazia*, *sucesso* e *erro*).
-
----
-
-## Funcionalidades implementadas
-
-- **Cadastro de Chamados (`POST /api/chamados`):** Formulário semântico para informar *Laboratório*, *Identificação do Computador* e *Descrição do Problema*, com validação de campos obrigatórios após remoção de espaços (`trim`), trava contra clique duplo durante o envio e tratamento de erros de validação do servidor (`HTTP 422`).
-- **Listagem Compartilhada (`GET /api/chamados`):** Exibição ordenada dos chamados registrados (do mais recente para o mais antigo), com contador em tempo real e botão de atualização manual para sincronização entre dispositivos na rede local.
-- **Resiliência e Estados Independentes:** O estado do formulário e o estado da listagem operam de forma desacoplada — caso a atualização da lista falhe após um cadastro bem-sucedido, a confirmação de registro é preservada sem quebrar o layout.
-- **Acessibilidade Institucional (WCAG 2.2):**
-  - **Barra de Acessibilidade:** Controle de tamanho de fonte (`A-`, `A`, `A+`) persistido em `localStorage` e alternância para **Modo Alto Contraste**.
-  - **Navegação por Teclado:** Atalho direto *"Pular para o conteúdo principal"* (*Skip Link*), foco visível (`:focus-visible`) em todos os elementos interativos e redirecionamento automático de foco para o primeiro campo inválido no formulário.
-  - **Semântica e Leitores de Tela:** Rótulos explícitos (`<label htmlFor>`), atributos `aria-invalid`, `aria-describedby`, `role="alert"` e regiões anunciáveis (`aria-live="polite"`).
-- **Design System com CSS Custom Properties:** Identidade visual centralizada em variáveis CSS (`:root`), permitindo alterar a paleta do laboratório em um único ponto.
-
----
-
-## Tecnologias e arquitetura
-
-- **Frontend:** React, TypeScript
-- **Build e Ferramental:** Vite, npm
-- **Estilização:** CSS moderno com *Design Tokens* (CSS Custom Properties), layout responsivo e suporte a `prefers-reduced-motion`
-- **Simulação de API (Desenvolvimento Isolado):** MSW (*Mock Service Worker*) ativado condicionalmente via `VITE_API_MOCK=true`
-- **Testes Automatizados:** Vitest, Testing Library (`@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`) e `jsdom`
-- **Integração Backend:** Proxy Vite (`/api` → Express) e comunicação HTTP/JSON pronta para PostgreSQL
-
----
-
-## Requisitos e execução local
-
-### Pré-requisitos
-- **Git**
-- **Node.js** (versão 18 ou superior)
-- **npm** (incluso no Node.js)
-
-### Passo a passo
-
-```bash
-# 1. Clonar o repositório
-git clone https://github.com/SEU-USUARIO/WebDev.git
-cd WebDev
-
-# 2. Instalar as dependências
-npm install
-
-# 3. Iniciar com mocks locais (sem precisar do backend Express rodando)
-VITE_API_MOCK=true npm run dev
+```powershell
+git --version
+node --version
+npm.cmd --version
+psql --version
 ```
 
-Para rodar **integrado ao backend Express** (com o servidor Express ativo na porta configurada, padrão `3000`):
+Se o PowerShell não encontrar `psql`, adicione a pasta de binários à sessão.
+Ajuste o número da versão instalada e repita o comando em cada novo terminal que usar o PostgreSQL.
 
-```bash
-npm run dev
+```powershell
+$env:Path += ";C:\Program Files\PostgreSQL\18\bin"
 ```
 
-A aplicação ficará disponível localmente em `http://localhost:5173`.
+Para obter a versão desta entrega, execute em uma pasta onde ainda não exista
+`WebDev`. Se já tiver o projeto, abra o PowerShell na raiz que contém
+`package.json`, `src` e `backend` e pule a clonagem.
 
-### Scripts disponíveis
-
-```bash
-npm run dev        # Inicia o servidor de desenvolvimento (exposto na rede local via host: true)
-npm run build      # Valida a tipagem TypeScript (tsc -b) e gera o bundle de produção (dist/)
-npm run preview    # Serve o build de produção localmente para validação
-npm test           # Executa a suíte de testes automatizados com Vitest
+```powershell
+git clone --branch feature/front-funcional https://github.com/MaryScript/WebDev.git
+Set-Location WebDev
 ```
 
----
+Instale o frontend e prepare as variáveis do Vite. Os comandos a seguir preservam
+arquivos de configuração já existentes.
 
-## Acesso em rede local (dois ou mais dispositivos)
-
-O `vite.config.ts` está configurado com `host: true` na porta **`5173`**, permitindo que celulares, tablets ou outros computadores na mesma rede Wi-Fi/cabeada acessem a aplicação.
-
-### 1. Descobrir o endereço IP do servidor
-No computador onde a aplicação está rodando:
-
-- **Linux / macOS:**
-  ```bash
-  hostname -I
-  # ou
-  ip a
-  ```
-- **Windows (Prompt de Comando / PowerShell):**
-  ```cmd
-  ipconfig
-  ```
-Anote o endereço **IPv4** da rede local (exemplo: `192.168.0.15`).
-
-### 2. Acessar a partir de outro dispositivo
-Com o servidor em execução (`npm run dev`), abra o navegador no segundo dispositivo (conectado à mesma rede) e acesse:
-
-```text
-http://<IP-DO-SERVIDOR>:5173
+```powershell
+npm.cmd ci
+if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }
 ```
-*(Exemplo: `http://192.168.0.15:5173`)*
 
-> **Observação:** Em redes com firewall ativo, libere a porta `5173` (frontend) e a porta `3000` (backend Express) para conexões de entrada na rede local.
+## 2. Preparar a API e o PostgreSQL
 
----
+Verifique se o serviço do PostgreSQL está em execução. Na raiz, instale as
+dependências do backend e crie o banco **apenas na primeira instalação**.
+O comando `createdb` solicita a senha do usuário PostgreSQL. Se o banco já
+existir, pule essa linha.
 
-## Contrato HTTP e integração com o Backend
-
-O frontend utiliza caminhos relativos (`/api/chamados`) para funcionar de forma transparente tanto via proxy em desenvolvimento quanto servido pelo Express em produção:
-
-| Operação | Método e Rota | Resposta Esperada |
-| :--- | :--- | :--- |
-| Listar chamados | `GET /api/chamados` | `200 OK` — Array JSON de chamados (`id`, `laboratorio`, `computador`, `descricao`, `criadoEm`) |
-| Registrar chamado | `POST /api/chamados` | `201 Created` — Objeto JSON do chamado criado (`422 Unprocessable Entity` em caso de campos inválidos) |
-
----
-
-## Estrutura do repositório
-
-```text
-WebDev/
-├── index.html                             # Documento HTML principal (pt-BR)
-├── package.json                           # Dependências e scripts (dev, build, preview, test)
-├── tsconfig.json                          # Configuração do compilador TypeScript
-├── vite.config.ts                         # Configuração do Vite (host: true e proxy /api)
-├── vitest.config.ts                       # Configuração da suíte de testes Vitest + jsdom
-├── .env.example                           # Variáveis de ambiente (VITE_API_MOCK e proxy)
-├── public/
-│   └── mockServiceWorker.js               # Service Worker do MSW para simulação no navegador
-└── src/
-    ├── components/
-    │   └── BarraAcessibilidade.tsx        # Skip Link, controle de fonte (A-/A/A+) e Alto Contraste
-    ├── hooks/
-    │   └── useChamados.ts                 # Gerenciamento de estados independentes (cadastro e lista)
-    ├── mocks/
-    │   ├── browser.ts                     # Configuração do worker MSW no navegador
-    │   ├── fixtures.ts                    # Dados iniciais simulados
-    │   └── handlers.ts                    # Handlers HTTP (200, 201, 422, 500, rede e delay)
-    ├── services/
-    │   └── chamadosApi.ts                 # Cliente HTTP (Fetch API) com tratamento de ApiError
-    ├── styles/
-    │   └── global.css                     # Design tokens, layout responsivo e tema Alto Contraste
-    ├── tests/
-    │   └── sosChamados.test.tsx           # Testes automatizados de fluxo, validação e resiliência
-    ├── types/
-    │   └── chamado.ts                     # Interfaces TypeScript e classe ApiError
-    ├── App.tsx                            # Interface principal semântica e acessível
-    ├── main.tsx                           # Ponto de entrada React com boot condicional do MSW
-    └── setupTests.ts                      # Configuração global do Testing Library e jest-dom
+```powershell
+npm.cmd ci --prefix backend
+createdb -h localhost -p 5432 -U postgres -W sos_chamados
+if (-not (Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+notepad.exe backend/.env
 ```
+
+Em `backend/.env`, salve os valores abaixo com as credenciais da sua instalação.
+Use `HOST=localhost` para uso exclusivo no servidor ou `HOST=0.0.0.0` para a
+demonstração em rede local.
+
+```dotenv
+HOST=0.0.0.0
+PORT=3000
+DATABASE_URL="postgresql://postgres:SUA_SENHA@localhost:5432/sos_chamados?schema=public"
+```
+
+- `HOST` define em quais interfaces o Express aceita conexões.
+- `PORT` é a porta HTTP da aplicação. Se mudar o valor, ajuste as URLs de acesso e o proxy do Vite.
+- `DATABASE_URL` contém usuário, senha, endereço, porta e nome do banco.
+  Substitua `SUA_SENHA` e codifique caracteres reservados na URL, por exemplo,
+  `@` como `%40`. Mantenha as credenciais apenas em `backend/.env`.
+  A porta 5432 é usada pelo servidor para falar com o PostgreSQL.
+
+Aplique as migrações versionadas e gere o cliente. Execute este bloco a partir
+da raiz para que o Prisma encontre `backend/.env` e `prisma.config.ts`.
+
+```powershell
+Set-Location backend
+npx.cmd prisma migrate deploy
+npx.cmd prisma generate
+Set-Location ..
+```
+
+Confirme que o Prisma aplicou as migrações ou informou que não há migrações
+pendentes e que o cliente foi gerado em `backend/src/generated/prisma`.
+
+## 3. Executar o React e a API pelo Express
+
+Na raiz, gere o build e inicie o servidor. Mantenha o terminal aberto.
+
+```powershell
+npm.cmd run build
+npm.cmd start --prefix backend
+```
+
+Abra [a aplicação](http://localhost:3000) e [a lista em JSON](http://localhost:3000/api/chamados).
+Em um banco novo, a API responde com `[]`. O Express serve `dist/` e `/api`
+na mesma origem. O build desativa o mock. Se o servidor escutar em `0.0.0.0`,
+use `http://127.0.0.1:3000` no próprio computador.
+
+Para encerrar, pressione **Ctrl+C**. Após mudar o frontend, gere o build novamente.
+Após alterar `backend/.env`, reinicie o servidor.
+
+## 4. Acessar de outro dispositivo e verificar a entrega
+
+1. Conecte os dois dispositivos à mesma rede local. Confirme `HOST=0.0.0.0`
+   no servidor e reinicie o Express se tiver alterado esse valor. Quem acessar a
+   aplicação nessa rede poderá editar e excluir chamados sem login.
+2. Confira a porta na mensagem de inicialização do Express. Em outro PowerShell
+   na raiz, execute os comandos abaixo. O primeiro mostra a porta configurada e
+   o segundo lista os adaptadores de rede.
+
+   ```powershell
+   Select-String -Path backend/.env -Pattern '^PORT='
+   ipconfig
+   ```
+
+3. Localize o **Endereço IPv4** do adaptador Wi-Fi ou Ethernet conectado à rede
+   compartilhada. Use o endereço do servidor, por exemplo, `192.168.1.25`.
+4. No segundo dispositivo, abra `http://<IPv4>:<PORT>`. Para o exemplo,
+   use `http://192.168.1.25:3000`. Nesse dispositivo, `localhost` aponta para
+   ele próprio.
+5. No primeiro dispositivo, cadastre `Lab 2`, computador `008` e descrição
+   `Monitor sem imagem`. Anote o ID exibido. No segundo, clique em **Atualizar**
+   e confira o mesmo ID e os três campos.
+6. Reinicie o Express com o mesmo banco e atualize a lista novamente. Para
+   registrar o aceite, guarde a URL usada, os dispositivos, a data e as capturas
+   do mesmo chamado nas duas telas.
+
+## Modo mock
+
+Após a etapa 1, abra `.env.local` na raiz e defina:
+
+```dotenv
+VITE_API_MOCK=true
+```
+
+Execute `npm.cmd run dev` e abra [localhost:5173](http://localhost:5173) no
+computador que executa o Vite. Se a porta estiver ocupada, use a URL impressa
+pelo Vite. O MSW simula a API no navegador. Os dados ficam nessa sessão e
+desaparecem ao recarregar. Este modo dispensa o Express e o PostgreSQL.
+
+## Vite com API real
+
+Após a etapa 2, ajuste `.env.local` na raiz. Use `127.0.0.1` quando o Express
+escutar em `0.0.0.0` e `localhost` quando escutar em `localhost`.
+
+```dotenv
+VITE_API_MOCK=false
+API_PROXY_TARGET=http://127.0.0.1:3000
+```
+
+1. No primeiro terminal, na raiz, execute `npm.cmd start --prefix backend`.
+2. No segundo, também na raiz, execute `npm.cmd run dev`.
+3. Abra a URL indicada pelo Vite. Ele encaminha `/api` para `API_PROXY_TARGET`.
+   Reinicie o Vite sempre que alterar `.env.local`.
+
+## Alterar o modelo de dados
+
+Para criar uma migração após editar `backend/prisma/schema.prisma`, use um
+banco de desenvolvimento separado. O usuário precisa de permissão para criar
+o banco auxiliar do Prisma. Troque `nome_da_alteracao` por um nome descritivo.
+
+```powershell
+Set-Location backend
+npx.cmd prisma migrate dev --name nome_da_alteracao
+npx.cmd prisma generate
+Set-Location ..
+```
+
+Revise e versione a migração junto com o schema. Para instalar a versão
+compartilhada, use `prisma migrate deploy` conforme a etapa 2.
+
+## Testes
+
+Na raiz, com as dependências dos dois módulos instaladas, execute:
+
+```powershell
+npm.cmd test
+npm.cmd test --prefix backend
+```
+
+O frontend usa Vitest e MSW. A API usa um repositório em memória nos testes.
+A etapa 4 verifica o fluxo com persistência. Consulte a
+[arquitetura MVC e o contrato HTTP](backend/README.md) para detalhes das rotas.
+
+## Solução de problemas
+
+| Sintoma | O que verificar |
+| --- | --- |
+| A página inicial retorna 404 | Execute `npm.cmd run build` na raiz e confira se existe `dist/index.html`. |
+| A API retorna 500 ou o Prisma falha ao conectar | Confira o serviço PostgreSQL, as credenciais, o banco e a porta em `DATABASE_URL`. Execute `npx.cmd prisma migrate status` em `backend`. |
+| O terminal mostra `EADDRINUSE` | Escolha uma porta livre em `PORT`, atualize o proxy e reinicie os processos. |
+| O site abre no servidor, mas não no segundo dispositivo | Confira IP, porta e `HOST`. Verifique se a rede permite comunicação entre dispositivos e se o firewall permite conexões ao Node.js na porta HTTP da rede privada. |
+| Os chamados desaparecem ao recarregar | Confira se está usando o build do Express ou se `VITE_API_MOCK=false` está ativo no Vite. |
