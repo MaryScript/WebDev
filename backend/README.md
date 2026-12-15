@@ -46,7 +46,7 @@ npm.cmd start
 O comando `migrate deploy` aplica as migrations versionadas. A migration inicial cria a tabela `Chamado` e inclui constraints `CHECK` que exigem conteúdo em `laboratorio`, `computador` e `descricao`. Para criar novas migrations em desenvolvimento, use `npx.cmd prisma migrate dev`.
 
 A API fica em `http://localhost:3000/api/chamados`. Para servir também a
-interface em `http://localhost:3000/`, gere o [build do React](../README.md#executar-o-react-e-a-api-pelo-express)
+interface em `http://localhost:3000/`, gere o [build do React](../README.md#3-executar-o-react-e-a-api-pelo-express)
 na raiz. O servidor usa Prisma com PostgreSQL. Os testes injetam um repositório em memória.
 
 ## Contrato HTTP do CRUD
