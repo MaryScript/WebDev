@@ -38,9 +38,11 @@ export function resetarMock() {
   configurarMock("padrao", []);
 }
 
+const endpoint = new URL("/api/chamados", window.location.origin).href;
+
 export const handlers = [
   // Intercepta GET /api/chamados
-  http.get("/api/chamados", async () => {
+  http.get(endpoint, async () => {
     if (cenarioAtual === "falha-rede") {
       return HttpResponse.error();
     }
@@ -64,63 +66,96 @@ export const handlers = [
     return HttpResponse.json(ordenados, { status: 200 });
   }),
 
-  // Intercepta POST /api/chamados
-  http.post("/api/chamados", async ({ request }) => {
-    if (cenarioAtual === "falha-rede") {
-      return HttpResponse.error();
+  http.post(endpoint, ({ request }) => salvar(request)),
+  http.all(endpoint + "/:id", async ({ request, params }) => {
+    const chamado = estadoChamados.find((item) => String(item.id) === params.id);
+    if (!chamado) {
+      return HttpResponse.json({ mensagem: "Chamado não encontrado." }, { status: 404 });
     }
+    if (request.method === "PUT" || request.method === "PATCH") return salvar(request, chamado);
+    if (cenarioAtual === "falha-rede") return HttpResponse.error();
     if (cenarioAtual === "erro-500") {
-      return HttpResponse.json(
-        { mensagem: "Não foi possível concluir a operação." },
-        { status: 500 }
-      );
+      return HttpResponse.json({ mensagem: "Não foi possível concluir a operação." }, { status: 500 });
     }
-    if (cenarioAtual === "lento") {
-      await delay(900);
+    if (request.method === "GET") return HttpResponse.json(chamado);
+    if (request.method === "DELETE") {
+      estadoChamados = estadoChamados.filter((item) => item.id !== chamado.id);
+      return new HttpResponse(null, { status: 204 });
     }
-
-    let corpo: Partial<NovoChamadoInput>;
-    try {
-      corpo = (await request.json()) as Partial<NovoChamadoInput> ?? {};
-    } catch {
-      return HttpResponse.json({ mensagem: "JSON inválido." }, { status: 400 });
-    }
-
-    // Normaliza e valida campos obrigatórios após trim
-    const laboratorio =
-      typeof corpo.laboratorio === "string" ? corpo.laboratorio.trim() : "";
-    const computador =
-      typeof corpo.computador === "string" ? corpo.computador.trim() : "";
-    const descricao =
-      typeof corpo.descricao === "string" ? corpo.descricao.trim() : "";
-
-    const campos: Partial<Record<keyof NovoChamadoInput, string>> = {};
-    if (!laboratorio) campos.laboratorio = "Informe o laboratório.";
-    if (!computador) campos.computador = "Informe o computador.";
-    if (!descricao) campos.descricao = "Descreva o problema.";
-
-    if (cenarioAtual === "erro-422" || Object.keys(campos).length > 0) {
-      return HttpResponse.json(
-        {
-          mensagem: "Revise os campos indicados.",
-          campos:
-            Object.keys(campos).length > 0
-              ? campos
-              : { laboratorio: "Informe o laboratório." },
-        },
-        { status: 422 }
-      );
-    }
-
-    const novo: Chamado = {
-      id: proximoId++,
-      laboratorio,
-      computador,
-      descricao,
-      criadoEm: new Date().toISOString(),
-    };
-
-    estadoChamados.push(novo);
-    return HttpResponse.json(novo, { status: 201 });
+    return HttpResponse.json({ mensagem: "Método não permitido." }, {
+      status: 405, headers: { Allow: "GET, PUT, PATCH, DELETE" },
+    });
   }),
 ];
+
+async function salvar(request: Request, atual?: Chamado) {
+  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    return HttpResponse.json({ mensagem: "Envie os dados em JSON." }, { status: 415 });
+  }
+  if (cenarioAtual === "falha-rede") {
+    return HttpResponse.error();
+  }
+  if (cenarioAtual === "erro-500") {
+    return HttpResponse.json(
+      { mensagem: "Não foi possível concluir a operação." },
+      { status: 500 }
+    );
+  }
+  if (cenarioAtual === "lento") {
+    await delay(900);
+  }
+
+  let corpo: Partial<NovoChamadoInput>;
+  try {
+    corpo = (await request.json()) as Partial<NovoChamadoInput> ?? {};
+  } catch {
+    return HttpResponse.json({ mensagem: "JSON inválido." }, { status: 400 });
+  }
+
+  if (request.method === "PATCH") {
+    if (!["laboratorio", "computador", "descricao"].some((campo) => Object.hasOwn(corpo, campo))) {
+      return HttpResponse.json({ mensagem: "Informe pelo menos um campo editável." }, { status: 422 });
+    }
+    corpo = { ...atual, ...corpo };
+  }
+  const laboratorio =
+    typeof corpo.laboratorio === "string" ? corpo.laboratorio.trim() : "";
+  const computador =
+    typeof corpo.computador === "string" ? corpo.computador.trim() : "";
+  const descricao =
+    typeof corpo.descricao === "string" ? corpo.descricao.trim() : "";
+
+  const campos: Partial<Record<keyof NovoChamadoInput, string>> = {};
+  if (!laboratorio) campos.laboratorio = "Informe o laboratório.";
+  if (!computador) campos.computador = "Informe o computador.";
+  if (!descricao) campos.descricao = "Descreva o problema.";
+
+  if (cenarioAtual === "erro-422" || Object.keys(campos).length > 0) {
+    return HttpResponse.json(
+      {
+        mensagem: "Revise os campos indicados.",
+        campos:
+          Object.keys(campos).length > 0
+            ? campos
+            : { laboratorio: "Informe o laboratório." },
+      },
+      { status: 422 }
+    );
+  }
+
+  if (atual) {
+    const atualizado = { ...atual, laboratorio, computador, descricao };
+    estadoChamados = estadoChamados.map((item) => item.id === atual.id ? atualizado : item);
+    return HttpResponse.json(atualizado);
+  }
+  const novo: Chamado = {
+    id: proximoId++,
+    laboratorio,
+    computador,
+    descricao,
+    criadoEm: new Date().toISOString(),
+  };
+
+  estadoChamados.push(novo);
+  return HttpResponse.json(novo, { status: 201 });
+}

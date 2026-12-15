@@ -1,29 +1,52 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { setupServer } from "msw/node";
-import { http, HttpResponse } from "msw";
+import { getResponse, http, HttpResponse, type HttpHandler } from "msw";
 import App from "../App";
 import { configurarMock, handlers, resetarMock } from "../mocks/handlers";
 
-// Servidor MSW em memória para interceptar requisições durante os testes
-const server = setupServer(...handlers);
+const substituicoes: HttpHandler[] = [];
 
-beforeAll(() => {
-  // Sem passar objeto de opção incompatível com a versão do MSW
-  server.listen();
+beforeEach(() => {
+  // No jsdom, encaminha o fetch diretamente aos mesmos handlers do navegador.
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const resposta = await getResponse([...substituicoes, ...handlers], new Request(url, init));
+    if (!resposta || resposta.type === "error") throw new TypeError("Falha de rede");
+    return resposta;
+  });
 });
 
 afterEach(() => {
-  server.resetHandlers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  substituicoes.length = 0;
   resetarMock();
 });
 
-afterAll(() => {
-  server.close();
-});
-
 describe("SOS Chamados — Frontend", () => {
+  it("edita, preserva o rascunho e só exclui após confirmação", async () => {
+    const user = userEvent.setup();
+    configurarMock("vazio", [{
+      id: 1, laboratorio: "Lab 2", computador: "008", descricao: "Sem imagem",
+      criadoEm: "2026-11-23T18:00:00.000Z",
+    }]);
+    render(<App />);
+    await user.type(screen.getByLabelText(/laboratório/i), "Rascunho");
+    await user.click(await screen.findByRole("button", { name: "Editar chamado #1" }));
+    const campo = await screen.findByDisplayValue("Sem imagem");
+    await user.clear(campo);
+    await user.type(campo, "Tela azul");
+    await user.click(screen.getByRole("button", { name: "Salvar alterações" }));
+    expect(await screen.findByText("Tela azul")).toBeInTheDocument();
+    expect(screen.getByLabelText(/laboratório/i)).toHaveValue("Rascunho");
+    vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const excluir = screen.getByRole("button", { name: "Excluir chamado #1" });
+    await user.click(excluir);
+    expect(screen.getByText("Tela azul")).toBeInTheDocument();
+    await user.click(excluir);
+    expect(await screen.findByText(/nenhum chamado registrado/i)).toBeInTheDocument();
+  });
+
   it("exibe estado de lista vazia quando não há chamados", async () => {
     configurarMock("vazio");
     render(<App />);
@@ -108,8 +131,8 @@ describe("SOS Chamados — Frontend", () => {
     await screen.findByText(/nenhum chamado registrado até o momento/i);
 
     // A consulta inicial já retornou vazio; a atualização após o POST retorna erro 500
-    server.use(
-      http.get("/api/chamados", () => {
+    substituicoes.push(
+      http.get(new URL("/api/chamados", window.location.origin).href, () => {
         return HttpResponse.json(
           { mensagem: "Não foi possível concluir a operação." },
           { status: 500 }

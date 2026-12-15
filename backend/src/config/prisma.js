@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "./generated/prisma/client.ts";
+import { PrismaClient } from "../generated/prisma/client.ts";
 
 if (!process.env.DATABASE_URL?.trim()) {
   throw new Error("Defina DATABASE_URL no arquivo backend/.env.");

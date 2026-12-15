@@ -211,6 +211,27 @@ body {
   margin-top: 1.25rem;
 }
 
+.acoes-formulario, .acoes-chamado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.acoes-chamado {
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--texto-secundario);
+}
+
+.acoes-chamado span {
+  margin-right: auto;
+}
+
+.acoes-chamado .excluir {
+  color: var(--erro-texto);
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

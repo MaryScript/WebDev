@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
 import { criarApp } from "../src/app.js";
-import { criarRepositorioEmMemoria } from "../src/repositorio-em-memoria.js";
+import { criarRepositorioEmMemoria } from "../src/repositories/repositorio-em-memoria.js";
 
 async function iniciarApi(t, repositorio = criarRepositorioEmMemoria()) {
   const servidor = criarApp(repositorio).listen(0, "127.0.0.1");
@@ -123,7 +123,7 @@ test("distingue rota inexistente de método não permitido sem acessar o reposit
   const criar = t.mock.fn();
   const listar = t.mock.fn();
   const url = await iniciarApi(t, { criar, listar });
-  await verificarErro(await fetch(url + "/1"), 404, "Recurso não encontrado.");
+  await verificarErro(await fetch(url + "/1/outro"), 404, "Recurso não encontrado.");
   for (const method of ["PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"]) {
     const resposta = await fetch(url, { method });
     assert.equal(resposta.headers.get("allow"), "GET, POST");
@@ -136,6 +136,42 @@ test("distingue rota inexistente de método não permitido sem acessar o reposit
   }
   assert.equal(criar.mock.callCount(), 0);
   assert.equal(listar.mock.callCount(), 0);
+});
+
+test("consulta, substitui, altera parcialmente e exclui sem modificar id ou data", async (t) => {
+  const url = await iniciarApi(t);
+  const dados = { laboratorio: "Lab 2", computador: "008", descricao: "Sem imagem" };
+  const original = await (await cadastrar(url, dados)).json();
+  const item = url + "/" + original.id;
+  const alterar = (method, valores) => fetch(item, {
+    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(valores),
+  });
+  assert.deepEqual(await (await fetch(item)).json(), original);
+  assert.equal((await alterar("PUT", { descricao: "Incompleto" })).status, 422);
+  assert.equal((await alterar("PATCH", { id: 20 })).status, 422);
+  await verificarErro(await alterar("PATCH", { computador: " " }), 422,
+    "Revise os campos indicados.", { computador: "Informe o computador." });
+  assert.deepEqual(await (await fetch(item)).json(), original);
+  const put = await alterar("PUT", { ...dados, laboratorio: " Lab 3 ", id: 20 });
+  assert.equal(put.status, 200);
+  assert.deepEqual(await put.json(), { ...original, laboratorio: "Lab 3" });
+  const patch = await alterar("PATCH", { descricao: " Tela azul ", criadoEm: "ontem" });
+  assert.equal(patch.status, 200);
+  const esperado = { ...original, laboratorio: "Lab 3", descricao: "Tela azul" };
+  assert.deepEqual(await patch.json(), esperado);
+  assert.deepEqual(await (await fetch(url)).json(), [esperado]);
+  const proibido = await cadastrar(item, dados);
+  assert.equal(proibido.headers.get("allow"), "GET, PUT, PATCH, DELETE");
+  await verificarErro(proibido, 405, "Método não permitido.");
+  const excluir = () => fetch(item, { method: "DELETE" });
+  const resposta = await excluir();
+  assert.equal(resposta.status, 204);
+  assert.equal(await resposta.text(), "");
+  assert.deepEqual(await (await fetch(url)).json(), []);
+  for (const resultado of [await fetch(item), await alterar("PUT", dados),
+    await alterar("PATCH", dados), await excluir()]) {
+    await verificarErro(resultado, 404, "Chamado não encontrado.");
+  }
 });
 
 test("oculta detalhes internos em falhas de consulta e cadastro", async (t) => {

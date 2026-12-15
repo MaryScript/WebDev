@@ -16,6 +16,24 @@ export function criarRepositorioEmMemoria() {
       return { ...chamado };
     },
 
+    async buscarPorId(id) {
+      const chamado = chamados.find((item) => item.id === id);
+      return chamado ? { ...chamado } : null;
+    },
+
+    async atualizar(id, dados) {
+      const chamado = chamados.find((item) => item.id === id);
+      if (!chamado) return null;
+      Object.assign(chamado, dados);
+      return { ...chamado };
+    },
+
+    async excluir(id) {
+      const indice = chamados.findIndex((item) => item.id === id);
+      if (indice < 0) return null;
+      return chamados.splice(indice, 1)[0];
+    },
+
     async listar() {
       return chamados
         .toSorted((a, b) => b.criadoEm.localeCompare(a.criadoEm) || b.id - a.id)

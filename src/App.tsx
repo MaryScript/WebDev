@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { BarraAcessibilidade } from "./components/BarraAcessibilidade";
-import type { Chamado, ErrosFormulario, RespostaErro } from "./types/chamado";
+import type { Chamado, ErrosFormulario, NovoChamadoInput, RespostaErro } from "./types/chamado";
+
+const api = new URL("/api/chamados", window.location.origin).href;
 
 export function App() {
   // Estados do formulário
@@ -10,6 +12,10 @@ export function App() {
   const [descricao, setDescricao] = useState("");
   const [erros, setErros] = useState<ErrosFormulario>({});
   const [enviando, setEnviando] = useState(false);
+  const [editando, setEditando] = useState<number | null>(null);
+  const [acao, setAcao] = useState<string | null>(null);
+  const rascunho = useRef<NovoChamadoInput | null>(null);
+  const consulta = useRef(0);
   const [mensagemSucesso, setMensagemSucesso] = useState<string | null>(null);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
 
@@ -24,11 +30,12 @@ export function App() {
   const descricaoRef = useRef<HTMLTextAreaElement>(null);
 
   const carregarChamados = useCallback(async () => {
+    const numero = ++consulta.current;
     setCarregandoLista(true);
     setErroLista(null);
 
     try {
-      const resposta = await fetch("/api/chamados", {
+      const resposta = await fetch(api, {
         headers: { Accept: "application/json" },
       });
 
@@ -42,15 +49,16 @@ export function App() {
       }
 
       const dados: Chamado[] = await resposta.json();
-      setChamados(dados);
+      if (numero === consulta.current) setChamados(dados);
     } catch (erro) {
+      if (numero !== consulta.current) return;
       setErroLista(
         erro instanceof Error
           ? erro.message
           : "Não foi possível atualizar a lista de chamados. Tente novamente."
       );
     } finally {
-      setCarregandoLista(false);
+      if (numero === consulta.current) setCarregandoLista(false);
     }
   }, []);
 
@@ -84,11 +92,61 @@ export function App() {
     return novosErros;
   }
 
+  function preencher(dados: NovoChamadoInput | null) {
+    setLaboratorio(dados?.laboratorio ?? "");
+    setComputador(dados?.computador ?? "");
+    setDescricao(dados?.descricao ?? "");
+    setErros({});
+    setErroEnvio(null);
+    setMensagemSucesso(null);
+  }
+
+  function encerrarEdicao() {
+    preencher(rascunho.current);
+    rascunho.current = null;
+    setEditando(null);
+  }
+
+  async function agir(chamado: Chamado, metodo: "GET" | "DELETE") {
+    const excluir = metodo === "DELETE";
+    if (excluir && !window.confirm(
+      `Excluir o chamado #${chamado.id} de ${chamado.laboratorio} – ${chamado.computador}? Esta ação é permanente.`
+    )) return;
+
+    setAcao(excluir ? "Excluindo chamado…" : "Carregando chamado…");
+    setErroEnvio(null);
+    setMensagemSucesso(null);
+    try {
+      const resposta = await fetch(`${api}/${chamado.id}`, { method: metodo });
+      if (!resposta.ok) {
+        const erro: RespostaErro = await resposta.json();
+        setErroEnvio(erro.mensagem ?? "Não foi possível concluir a operação.");
+        if (resposta.status === 404) await carregarChamados();
+        return;
+      }
+      if (excluir) {
+        setChamados((lista) => lista.filter((item) => item.id !== chamado.id));
+        setMensagemSucesso(`Chamado #${chamado.id} excluído.`);
+        await carregarChamados();
+      } else {
+        const atual: Chamado = await resposta.json();
+        rascunho.current = { laboratorio, computador, descricao };
+        preencher(atual);
+        setEditando(atual.id);
+      }
+    } catch {
+      setErroEnvio("Falha de comunicação. Atualize a lista e confira o chamado.");
+    } finally {
+      setAcao(null);
+      requestAnimationFrame(() => laboratorioRef.current?.focus());
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     // Trava contra clique duplo para evitar chamados duplicados
-    if (enviando) return;
+    if (enviando || acao) return;
 
     setMensagemSucesso(null);
     setErroEnvio(null);
@@ -104,8 +162,8 @@ export function App() {
     setEnviando(true);
 
     try {
-      const resposta = await fetch("/api/chamados", {
-        method: "POST",
+      const resposta = await fetch(editando ? `${api}/${editando}` : api, {
+        method: editando ? "PUT" : "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
@@ -127,17 +185,15 @@ export function App() {
         return;
       }
 
-      if (resposta.status !== 201) {
+      if (resposta.status !== (editando ? 200 : 201)) {
         const corpo: RespostaErro | null = await resposta.json().catch(() => null);
-        setErroEnvio(corpo?.mensagem ?? "Não foi possível registrar o chamado.");
+        setErroEnvio(corpo?.mensagem ?? "Não foi possível salvar o chamado.");
         return;
       }
 
       // Sucesso: limpa o formulário e informa o usuário
-      setLaboratorio("");
-      setComputador("");
-      setDescricao("");
-      setMensagemSucesso("Chamado registrado com sucesso.");
+      encerrarEdicao();
+      setMensagemSucesso(editando ? "Chamado atualizado com sucesso." : "Chamado registrado com sucesso.");
 
       // Atualiza a listagem compartilhada sem perder o feedback de sucesso caso falhe
       await carregarChamados();
@@ -164,7 +220,7 @@ export function App() {
       <main id="conteudo-principal" tabIndex={-1} className="container main-grid">
         {/* Seção de cadastro */}
         <section className="card" aria-labelledby="titulo-formulario">
-          <h2 id="titulo-formulario">Abrir novo chamado</h2>
+          <h2 id="titulo-formulario">{editando ? `Editar chamado #${editando}` : "Abrir novo chamado"}</h2>
 
           <form onSubmit={handleSubmit} noValidate>
             <div className="campo-grupo">
@@ -172,6 +228,7 @@ export function App() {
               <input
                 ref={laboratorioRef}
                 id="laboratorio"
+                readOnly={!!acao || enviando}
                 name="laboratorio"
                 type="text"
                 placeholder="Ex.: Lab 03"
@@ -198,6 +255,7 @@ export function App() {
               <input
                 ref={computadorRef}
                 id="computador"
+                readOnly={!!acao || enviando}
                 name="computador"
                 type="text"
                 placeholder="Ex.: PC-12"
@@ -224,6 +282,7 @@ export function App() {
               <textarea
                 ref={descricaoRef}
                 id="descricao"
+                readOnly={!!acao || enviando}
                 name="descricao"
                 placeholder="Descreva o defeito observado no equipamento..."
                 value={descricao}
@@ -245,12 +304,19 @@ export function App() {
             </div>
 
             <div className="acoes-formulario">
-              <button type="submit" className="btn btn-primario" disabled={enviando}>
-                {enviando ? "Registrando..." : "Registrar chamado"}
+              <button type="submit" className="btn btn-primario" disabled={enviando || !!acao}>
+                {enviando ? "Salvando..." : editando ? "Salvar alterações" : "Registrar chamado"}
               </button>
+              {editando && (
+                <button type="button" className="btn btn-secundario" disabled={enviando}
+                  onClick={() => { encerrarEdicao(); laboratorioRef.current?.focus(); }}>
+                  Cancelar edição
+                </button>
+              )}
             </div>
 
             <div className="status-regiao" aria-live="polite">
+              {acao && <p>{acao}</p>}
               {mensagemSucesso && (
                 <div className="feedback feedback-sucesso" role="status">
                   <p>{mensagemSucesso}</p>
@@ -276,7 +342,7 @@ export function App() {
               type="button"
               className="btn btn-secundario"
               onClick={() => void carregarChamados()}
-              disabled={carregandoLista}
+              disabled={carregandoLista || enviando || !!acao}
             >
               {carregandoLista ? "Atualizando..." : "Atualizar"}
             </button>
@@ -309,6 +375,17 @@ export function App() {
                       <span className="pc-id">{chamado.computador}</span>
                     </div>
                     <p className="chamado-descricao">{chamado.descricao}</p>
+                    <div className="acoes-chamado">
+                      <span>#{chamado.id}</span>
+                      <button type="button" className="btn btn-secundario"
+                        aria-label={`Editar chamado #${chamado.id}`}
+                        disabled={!!acao || enviando || !!editando || carregandoLista}
+                        onClick={() => void agir(chamado, "GET")}>Editar</button>
+                      <button type="button" className="btn btn-secundario excluir"
+                        aria-label={`Excluir chamado #${chamado.id}`}
+                        disabled={!!acao || enviando || !!editando || carregandoLista}
+                        onClick={() => void agir(chamado, "DELETE")}>Excluir</button>
+                    </div>
                   </li>
                 ))}
               </ul>

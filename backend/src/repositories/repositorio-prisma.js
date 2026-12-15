@@ -1,3 +1,12 @@
+async function executarEmChamadoExistente(operacao) {
+  try {
+    return await operacao;
+  } catch (erro) {
+    if (erro.code === "P2025") return null;
+    throw erro;
+  }
+}
+
 export function criarRepositorioPrisma(prisma) {
   return {
     criar(dados) {
@@ -15,14 +24,11 @@ export function criarRepositorioPrisma(prisma) {
     },
 
     atualizar(id, dados) {
-      return prisma.chamado.update({
-        where: { id },
-        data: dados,
-      });
+      return executarEmChamadoExistente(prisma.chamado.update({ where: { id }, data: dados }));
     },
 
     excluir(id) {
-      return prisma.chamado.delete({ where: { id } });
+      return executarEmChamadoExistente(prisma.chamado.delete({ where: { id } }));
     },
   };
 }
